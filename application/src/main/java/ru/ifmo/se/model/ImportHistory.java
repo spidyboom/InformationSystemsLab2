@@ -14,6 +14,7 @@ public class ImportHistory {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Getter
     private Long id;
 
     @NotNull

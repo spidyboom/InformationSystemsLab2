@@ -37,7 +37,7 @@ public class AuthFilter implements Filter {
             httpResponse.getWriter().write("{\"error\":\"Unauthorized\"}");
             return;
         }
-        
+
         Long userId = (Long) session.getAttribute("userId");
         userContext.setCurrentUserId(userId);
 
