@@ -22,7 +22,6 @@ public class AuthFilter implements Filter {
 
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         HttpServletResponse httpResponse = (HttpServletResponse) response;
-        HttpSession session = httpRequest.getSession(false);
 
         String path = httpRequest.getRequestURI();
 
@@ -31,9 +30,16 @@ public class AuthFilter implements Filter {
             return;
         }
 
+        if (!path.startsWith("/api/")) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        HttpSession session = httpRequest.getSession(false);
         if (session == null || session.getAttribute("userId") == null) {
             httpResponse.setStatus(401);
             httpResponse.setContentType("application/json");
+            httpResponse.setCharacterEncoding("UTF-8");
             httpResponse.getWriter().write("{\"error\":\"Unauthorized\"}");
             return;
         }
