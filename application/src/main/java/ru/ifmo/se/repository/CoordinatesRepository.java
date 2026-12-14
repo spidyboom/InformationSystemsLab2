@@ -12,4 +12,6 @@ import java.util.List;
 public interface CoordinatesRepository extends JpaRepository<Coordinates, Integer> {
     @Query("SELECT c FROM Coordinates c WHERE c.id NOT IN (SELECT f.coordinates.id FROM Flat f)")
     List<Coordinates> findAvailable();
+
+    boolean existsByXAndY(Float x, Float y);
 }
