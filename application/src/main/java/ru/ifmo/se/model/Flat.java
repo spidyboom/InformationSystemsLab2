@@ -91,6 +91,11 @@ public class Flat {
     @Setter
     private House house;
 
+    @Version
+    @Column(name = "version")
+    @Getter @Setter
+    private Long version;
+
     @PrePersist
     public void prePersist() {
         if (creationDate == null) {
