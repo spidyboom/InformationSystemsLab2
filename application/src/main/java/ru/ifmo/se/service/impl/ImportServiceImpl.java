@@ -1,7 +1,10 @@
 package ru.ifmo.se.service.impl;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import ru.ifmo.se.security.UserContext;
 import ru.ifmo.se.dto.request.FlatImportData;
@@ -40,37 +43,45 @@ public class ImportServiceImpl implements ImportService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.SERIALIZABLE, rollbackFor = Exception.class)
     public ImportResultResponse importFlats(MultipartFile file) {
         Long currentUserId = userContext.getCurrentUserId();
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
 
         ImportHistory history = historyService.createInProgress(currentUser);
+        final Long historyId = history.getId();
+        final int[] importedCount = {0};
 
-        try {
-            List<FlatImportData> flats = parser.parse(file.getInputStream());
-
-            int count = 0;
-            for (FlatImportData flat : flats) {
-                flatService.createFromImport(flat);
-                count++;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == TransactionSynchronization.STATUS_COMMITTED) {
+                    historyService.markSuccess(historyId, importedCount[0]);
+                } else {
+                    historyService.markFailed(historyId);
+                }
             }
+        });
 
-            historyService.markSuccess(history.getId(), count);
-
-            ImportResultResponse response = new ImportResultResponse();
-            response.setHistoryId(history.getId());
-            response.setImportedCount(count);
-            response.setMessage("Успешно импортировано " + count + " квартир");
-            return response;
-
+        List<FlatImportData> flats;
+        try {
+            flats = parser.parse(file.getInputStream());
         } catch (IOException e) {
-            historyService.markFailed(history.getId());
             throw new ImportValidationException("Ошибка чтения файла: " + e.getMessage(), e);
-        } catch (Exception e) {
-            historyService.markFailed(history.getId());
-            throw e;
         }
+
+        int count = 0;
+        for (FlatImportData flat : flats) {
+            flatService.createFromImport(flat);
+            count++;
+        }
+        importedCount[0] = count;
+
+        ImportResultResponse response = new ImportResultResponse();
+        response.setHistoryId(historyId);
+        response.setImportedCount(count);
+        response.setMessage("Успешно импортировано " + count + " квартир");
+        return response;
     }
 }

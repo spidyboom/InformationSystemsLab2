@@ -1,5 +1,6 @@
 package ru.ifmo.se.exception;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
     }
 
-    // 400 - DTO валидейшен
+    // 400 - DTO валидация
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new HashMap<>();
@@ -32,25 +33,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
-    // 400 - ошибки с импортом
+    // 400 - ошибки импорта (парсинг, валидация полей)
     @ExceptionHandler(ImportValidationException.class)
     public ResponseEntity<Map<String, String>> handleImportValidation(ImportValidationException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
     }
 
-    // 409 - не уникальные координаты
+    // 409 - not unique coords
     @ExceptionHandler(CoordinatesNotUniqueException.class)
     public ResponseEntity<Map<String, String>> handleCoordinatesNotUnique(CoordinatesNotUniqueException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
     }
 
-    // 400
+    // 409 - SERIALIZABLE откатил транзакцию
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<Map<String, String>> handleConcurrencyFailure(ConcurrencyFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Конфликт параллельных транзакций. Повторите операцию."));
+    }
+
+    // 400 - IllegalArgumentException
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
     }
 
-    // 409 - бдэшка
+    // 409 - нарушение целостности БД (связанные объекты при удалении)
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleIntegrity(DataIntegrityViolationException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
